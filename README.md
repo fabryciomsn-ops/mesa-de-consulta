@@ -23,3 +23,10 @@ Com o Node 18 ou mais novo:
 Para mudar a senha: `node cifrar.mjs trocar`. Versões antigas continuam no histórico do Git e abrem com a senha antiga.
 
 **Nunca** envie a pasta `app/` nem escreva a senha em arquivo, commit ou issue.
+
+## Assistente com IA
+
+A aba **Assistente** chama a função `assistente` no Supabase (código em `servidor/index.ts`), que guarda a chave da IA e pesquisa só nos sites médicos da lista. O código de acesso à função fica dentro do pacote cifrado (`app/dados/ia.json`), então só funciona para quem abriu com a senha. A função não grava o conteúdo das perguntas, só quantas houve no dia.
+
+- Chave: segredo `ANTHROPIC_API_KEY` da função, no painel do Supabase. Nunca coloque a chave neste repositório.
+- Limite: 60 perguntas por dia; para mudar, crie o segredo `LIMITE_DIA`.
