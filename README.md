@@ -31,3 +31,7 @@ A aba **Assistente** chama a função `assistente` no Supabase (código em `serv
 - Chave: segredo `ANTHROPIC_API_KEY` da função, no painel do Supabase. Nunca coloque a chave neste repositório.
 - **Perguntar no Claude** abre o claude.ai com o caso escrito e usa o plano de quem abre. Não passa pelo servidor nem gasta crédito.
 - **Responder aqui** gasta o crédito da chave. Limites: US$ 10 por mês e 20 perguntas por dia; para mudar, crie os segredos `TETO_MES_USD` e `LIMITE_DIA`.
+
+## Nuvem
+
+Modelos, fichas, locais, cabeçalho e foto são cifrados no aparelho e enviados à função `nuvem` no Supabase (`servidor/nuvem.ts`, tabela em `servidor/nuvem.sql`). O servidor guarda só texto cifrado e não tem a chave. Vale a mudança mais nova de cada item. Sem internet, tudo fica no aparelho e vai depois. Dados de pacientes não são enviados.
