@@ -1,0 +1,25 @@
+# Mesa de consulta
+
+Aplicativo particular, instalável no celular, no tablet e no computador. O conteúdo fica cifrado em `app.enc` (AES-256-GCM, chave derivada da senha com PBKDF2) e só abre com a senha. Quem perde a senha não consegue recuperar o conteúdo a partir deste repositório.
+
+## Colocar no ar
+
+**Settings → Pages → Deploy from a branch → `main` e `/ (root)` → Save.** O endereço aparece nessa mesma tela em alguns minutos.
+
+## Instalar
+
+- **Android e computador (Chrome ou Edge):** abra o endereço, digite a senha e toque em **Instalar aplicativo**.
+- **iPhone e iPad (Safari):** Compartilhar → **Adicionar à Tela de Início**. Abra pelo ícone e digite a senha.
+
+## Atualizar
+
+Com o Node 18 ou mais novo:
+
+1. `node cifrar.mjs abrir` cria a pasta `app/`, que o Git ignora.
+2. Edite `app/index.html` (telas), `app/dados/` (base) ou `app/fontes/` (textos de origem).
+3. `node cifrar.mjs fechar` gera o `app.enc` novo.
+4. Envie o `app.enc` para `main`. O site se atualiza sozinho.
+
+Para mudar a senha: `node cifrar.mjs trocar`. Versões antigas continuam no histórico do Git e abrem com a senha antiga.
+
+**Nunca** envie a pasta `app/` nem escreva a senha em arquivo, commit ou issue.
