@@ -3,9 +3,14 @@
 // Não grava nem registra o conteúdo dos casos: só conta quantas perguntas houve no dia.
 import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 
-const MODELO = "claude-opus-5-6";
+const MODELO = "claude-sonnet-5-6";
+// dólares por milhão de tokens deste modelo (= milionésimos de dólar por token); troque junto com MODELO
+const PRECO = { entrada: 2, grava: 2.5, le: 0.1, saida: 10, busca: 10_000 };
+const BUSCAS = 3;
+const TETO_MES = Number(Deno.env.get("TETO_MES_USD") ?? 10) * 1e6; // ao chegar aqui, para até o mês virar
+const RESERVA = 300_000; // US$ 0,30 separados antes de cada pergunta; depois vira o gasto real
 const ESFORCO = "medium";
-const LIMITE_DIA = Number(Deno.env.get("LIMITE_DIA") ?? 60);
+const LIMITE_DIA = Number(Deno.env.get("LIMITE_DIA") ?? 20);
 const PRAZO_MS = Number(Deno.env.get("PRAZO_MS") ?? 138_000); // o plano gratuito encerra em 150 s
 const ORIGEM = Deno.env.get("ORIGEM") ?? "https://fabryciomsn-ops.github.io";
 // SHA-256 do código de acesso que fica dentro do pacote cifrado
@@ -33,17 +38,17 @@ const confere = async (t: string) => {
   return d === 0;
 };
 
-// soma 1 ao contador do dia e devolve o total
-const conta = async () => {
+// chama uma função do banco (contador do dia e gasto do mês)
+const banco = async (nome: string, dados: unknown = {}) => {
   const novas = Deno.env.get("SUPABASE_SECRET_KEYS");
   const k = (novas && JSON.parse(novas).default) || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/conta_uso", {
+  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/" + nome, {
     method: "POST",
     headers: { apikey: k, "Content-Type": "application/json", ...(k.startsWith("eyJ") ? { Authorization: "Bearer " + k } : {}) },
-    body: "{}",
+    body: JSON.stringify(dados),
   });
-  if (!r.ok) throw new Error("contador " + r.status);
-  return Number(await r.json());
+  if (!r.ok) throw new Error(nome + " " + r.status);
+  return await r.json() as number | null;
 };
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -61,7 +66,8 @@ Deno.serve(async (req) => {
   const chave = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
   if (!chave) return erro(503, "sem_chave");
   try {
-    if ((await conta()) > LIMITE_DIA) return erro(429, "limite_dia");
+    if (((await banco("conta_uso")) ?? Infinity) > LIMITE_DIA) return erro(429, "limite_dia");
+    if ((await banco("reserva_ia", { valor: RESERVA, teto: TETO_MES })) === null) return erro(429, "limite_mes");
   } catch (e) {
     console.error(String(e));
     return erro(503, "contador"); // sem contador não há teto de gasto: não atende
@@ -82,19 +88,22 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const msgs: any[] = [...m];
       let dom = FONTES, enviou = false, linha = "";
-      const uso = { entrada: 0, saida: 0, buscas: 0 };
+      const uso = { entrada: 0, grava: 0, le: 0, saida: 0, buscas: 0 };
+      const gasto = () => Math.ceil(uso.entrada * PRECO.entrada + uso.grava * PRECO.grava + uso.le * PRECO.le + uso.saida * PRECO.saida + uso.buscas * PRECO.busca);
+      let acerta = false; // interrompida no meio: fica a reserva, porque o gasto real não chega
       const texto = (t: string) => { linha = (linha + t).split("\n").pop()!; manda({ t }); };
       try {
         for (let v = 0; v < 6; v++) {
           const s = ia.beta.messages.stream({
             model: MODELO,
-            max_tokens: 12_000,
+            max_tokens: 10_000,
+            cache_control: { type: "ephemeral" }, // sem isto, cada busca paga de novo tudo o que já foi lido
             betas: ["server-side-fallback-2026-07-01"],
             fallbacks: "default",
             output_config: { effort: ESFORCO },
             system: REGRAS,
             tools: [{
-              type: "web_search_20260318", name: "web_search", max_uses: 5, allowed_domains: dom,
+              type: "web_search_20260318", name: "web_search", max_uses: BUSCAS, allowed_domains: dom,
               allowed_callers: ["direct"],
               user_location: { type: "approximate", country: "BR", timezone: "America/Bahia" },
             }],
@@ -131,23 +140,30 @@ Deno.serve(async (req) => {
             dom = dom.filter((d) => !fora.includes(d));
             continue;
           }
-          uso.entrada += r.usage.input_tokens + (r.usage.cache_creation_input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0);
+          uso.entrada += r.usage.input_tokens;
+          uso.grava += r.usage.cache_creation_input_tokens ?? 0;
+          uso.le += r.usage.cache_read_input_tokens ?? 0;
           uso.saida += r.usage.output_tokens;
           uso.buscas += r.usage.server_tool_use?.web_search_requests ?? 0;
+          acerta = r.stop_reason !== "pause_turn";
           if (r.stop_reason === "pause_turn") { msgs.push({ role: "assistant", content: r.content }); continue; }
           if (r.stop_reason === "refusal") { manda({ e: "recusa" }); return; }
-          console.log("uso", JSON.stringify(uso)); // só números, nunca o conteúdo
-          manda({ fim: 1, cortado: r.stop_reason !== "end_turn", fontes: [...fontes].map(([url, title]) => ({ url, title })) });
+          console.log("uso", JSON.stringify(uso), "US$", gasto() / 1e6); // só números, nunca o conteúdo
+          const mes = await banco("acerta_ia", { diferenca: gasto() - RESERVA }).catch(() => null);
+          acerta = false;
+          manda({ fim: 1, usd: gasto() / 1e6, resta: mes === null ? null : Math.max(0, TETO_MES - mes) / 1e6, cortado: r.stop_reason !== "end_turn", fontes: [...fontes].map(([url, title]) => ({ url, title })) });
           return;
         }
         manda({ e: "falha" });
       } catch (e) {
+        if (e instanceof Anthropic.APIError && e.status && !uso.entrada && !enviou) acerta = true; // recusada na entrada: não gastou
         const st = e instanceof Anthropic.APIError ? e.status : 0;
         const t = e instanceof Error ? e.message : "";
         if (!ab.signal.aborted) console.error("IA", st, e instanceof Anthropic.APIError ? t.slice(0, 300) : (e as Error)?.name);
         manda({ e: tempo ? "tempo" : st === 401 || st === 403 ? "chave" : /credit balance|billing/i.test(t) ? "saldo" : st === 429 || st === 529 ? "ocupado" : "falha" });
       } finally {
         clearInterval(vivo); clearTimeout(fim);
+        if (acerta) await banco("acerta_ia", { diferenca: gasto() - RESERVA }).catch((e) => console.error(String(e)));
         try { c.close(); } catch { /* já fechado */ }
       }
     },

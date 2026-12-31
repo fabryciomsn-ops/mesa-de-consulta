@@ -29,4 +29,5 @@ Para mudar a senha: `node cifrar.mjs trocar`. Versões antigas continuam no hist
 A aba **Assistente** chama a função `assistente` no Supabase (código em `servidor/index.ts`), que guarda a chave da IA e pesquisa só nos sites médicos da lista. O código de acesso à função fica dentro do pacote cifrado (`app/dados/ia.json`), então só funciona para quem abriu com a senha. A função não grava o conteúdo das perguntas, só quantas houve no dia.
 
 - Chave: segredo `ANTHROPIC_API_KEY` da função, no painel do Supabase. Nunca coloque a chave neste repositório.
-- Limite: 60 perguntas por dia; para mudar, crie o segredo `LIMITE_DIA`.
+- **Perguntar no Claude** abre o claude.ai com o caso escrito e usa o plano de quem abre. Não passa pelo servidor nem gasta crédito.
+- **Responder aqui** gasta o crédito da chave. Limites: US$ 10 por mês e 20 perguntas por dia; para mudar, crie os segredos `TETO_MES_USD` e `LIMITE_DIA`.
