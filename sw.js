@@ -1,5 +1,5 @@
 /* Uso sem internet. Com rede, busca sempre a versão nova; sem rede (ou lenta, 4 s), usa a cópia guardada. */
-const C='mesa-5',A=['./','app.enc','libs/jspdf.umd.min.js','manifest.webmanifest','icones/jaleco-192.png'];
+const C='mesa-6',A=['./','app.enc','libs/jspdf.umd.min.js','manifest.webmanifest','icones/jaleco-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mesa-')&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method!=='GET')return;
