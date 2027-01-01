@@ -1,4 +1,4 @@
-# Mesa de consulta
+# Jaleco
 
 Aplicativo particular, instalável no celular, no tablet e no computador. O conteúdo fica cifrado em `app.enc` (AES-256-GCM, chave derivada da senha com PBKDF2) e só abre com a senha. Quem perde a senha não consegue recuperar o conteúdo a partir deste repositório.
 

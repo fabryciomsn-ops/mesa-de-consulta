@@ -1,5 +1,5 @@
 /* Uso sem internet. Com rede, busca sempre a versão nova; sem rede (ou lenta, 4 s), usa a cópia guardada. */
-const C='mesa-3',A=['./','app.enc','libs/jspdf.umd.min.js','manifest.webmanifest','icones/icone-192.png'];
+const C='mesa-4',A=['./','app.enc','libs/jspdf.umd.min.js','manifest.webmanifest','icones/jaleco-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mesa-')&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method!=='GET')return;
@@ -10,5 +10,5 @@ self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method
   if(!g)return rede;return Promise.race([rede.then(r=>r.ok?r:g).catch(()=>g),new Promise(s=>setTimeout(()=>s(g),4000))])})())});
 
 /* avisos: o texto já chega decifrado pelo navegador; só este aparelho consegue ler */
-self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch{}e.waitUntil(registration.showNotification(String(d.t||'Mesa de consulta'),{body:String(d.c||''),icon:'icones/icone-192.png',badge:'icones/icone-192.png',lang:'pt-BR',data:{u:/^[a-z-]{1,20}$/.test(d.u)?d.u:'inicio'}}))});
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch{}e.waitUntil(registration.showNotification(String(d.t||'Jaleco'),{body:String(d.c||''),icon:'icones/jaleco-192.png',badge:'icones/jaleco-192.png',lang:'pt-BR',data:{u:/^[a-z-]{1,20}$/.test(d.u)?d.u:'inicio'}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();const u=e.notification.data?.u||'inicio';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(async L=>{const c=L.find(x=>x.url.startsWith(registration.scope));if(c){await c.focus().catch(()=>{});c.postMessage({ir:u})}else await clients.openWindow(registration.scope+'#'+u)}))});
