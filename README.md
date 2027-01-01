@@ -35,3 +35,7 @@ A aba **Assistente** chama a função `assistente` no Supabase (código em `serv
 ## Nuvem
 
 Modelos, fichas, locais, cabeçalho e foto são cifrados no aparelho e enviados à função `nuvem` no Supabase (`servidor/nuvem.ts`, tabela em `servidor/nuvem.sql`). O servidor guarda só texto cifrado e não tem a chave. Vale a mudança mais nova de cada item. Sem internet, tudo fica no aparelho e vai depois. Dados de pacientes não são enviados.
+
+## Avisos no celular
+
+O aplicativo monta os avisos (plantão, pagamento, datas) e cifra o texto para cada aparelho autorizado. A função `avisos` (`servidor/avisos.ts`, tabelas em `servidor/avisos.sql`) guarda só a hora, o endereço de entrega e o texto cifrado, e entrega a cada 5 minutos pelo serviço do navegador. No iPhone, o aplicativo precisa estar na Tela de Início (iOS 16.4 ou mais novo).
